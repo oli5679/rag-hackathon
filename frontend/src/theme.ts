@@ -1,32 +1,55 @@
 import { createTheme } from '@mui/material/styles';
 
+// Clean light theme - OpenAI inspired
 export const theme = createTheme({
     palette: {
         mode: 'light',
         primary: {
-            main: '#6366f1',
-            light: '#818cf8',
-            dark: '#4f46e5',
+            main: '#10a37f', // OpenAI green
+            contrastText: '#ffffff',
         },
         secondary: {
-            main: '#8b5cf6',
-            light: '#a78bfa',
-            dark: '#7c3aed',
+            main: '#6b6b6b',
         },
         background: {
-            default: '#f8fafc',
-            paper: '#ffffff',
+            default: '#ffffff',
+            paper: '#f7f7f8',
         },
         text: {
-            primary: '#1e293b',
-            secondary: '#64748b',
+            primary: '#171717',
+            secondary: '#6b6b6b',
+        },
+        divider: 'rgba(0, 0, 0, 0.08)',
+        action: {
+            hover: 'rgba(0, 0, 0, 0.04)',
         },
     },
     typography: {
-        fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-        h6: {
+        fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+        h1: {
             fontWeight: 600,
-            fontSize: '1.125rem',
+            letterSpacing: '-0.02em',
+        },
+        h2: {
+            fontWeight: 600,
+            letterSpacing: '-0.01em',
+        },
+        h4: {
+            fontWeight: 600,
+            letterSpacing: '-0.01em',
+        },
+        h5: {
+            fontWeight: 500,
+        },
+        h6: {
+            fontWeight: 500,
+            fontSize: '1rem',
+        },
+        body1: {
+            lineHeight: 1.6,
+        },
+        body2: {
+            lineHeight: 1.5,
         },
         button: {
             textTransform: 'none',
@@ -34,14 +57,77 @@ export const theme = createTheme({
         },
     },
     shape: {
-        borderRadius: 12,
+        borderRadius: 8,
     },
-    shadows: [
-        'none',
-        '0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)',
-        '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)',
-        '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)',
-        '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)',
-        ...Array(20).fill('0 25px 50px -12px rgb(0 0 0 / 0.25)'),
-    ] as typeof createTheme.arguments[0] extends { shadows: infer S } ? S : never,
+    components: {
+        MuiCssBaseline: {
+            styleOverrides: {
+                body: {
+                    scrollbarWidth: 'thin',
+                    scrollbarColor: '#d4d4d4 #f7f7f8',
+                },
+            },
+        },
+        MuiPaper: {
+            styleOverrides: {
+                root: {
+                    backgroundImage: 'none',
+                },
+            },
+        },
+        MuiButton: {
+            styleOverrides: {
+                root: {
+                    borderRadius: 6,
+                },
+                contained: {
+                    boxShadow: 'none',
+                    '&:hover': {
+                        boxShadow: 'none',
+                    },
+                },
+                outlined: {
+                    borderColor: 'rgba(0, 0, 0, 0.15)',
+                    '&:hover': {
+                        borderColor: 'rgba(0, 0, 0, 0.3)',
+                        backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                    },
+                },
+            },
+        },
+        MuiTextField: {
+            styleOverrides: {
+                root: {
+                    '& .MuiOutlinedInput-root': {
+                        '& fieldset': {
+                            borderColor: 'rgba(0, 0, 0, 0.15)',
+                        },
+                        '&:hover fieldset': {
+                            borderColor: 'rgba(0, 0, 0, 0.25)',
+                        },
+                        '&.Mui-focused fieldset': {
+                            borderColor: '#10a37f',
+                        },
+                    },
+                },
+            },
+        },
+        MuiDialog: {
+            styleOverrides: {
+                paper: {
+                    backgroundImage: 'none',
+                    border: '1px solid rgba(0, 0, 0, 0.1)',
+                },
+            },
+        },
+        MuiIconButton: {
+            styleOverrides: {
+                root: {
+                    '&:hover': {
+                        backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                    },
+                },
+            },
+        },
+    },
 });

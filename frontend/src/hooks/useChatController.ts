@@ -1,238 +1,215 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useConversation } from './useConversation';
-import { useSavedListings } from './useSavedListings';
-import { useRules } from './useRules';
-import { chatApi, ChatResponse, MatchResponse } from '../api/chat';
+import { useUserListings } from './useUserListings';
+import { useJourneyState } from './useJourneyState';
+import { chatApi } from '../api/functions';
 import { normalizeRent } from '../utils/rent';
-import type { ChatMessage } from '../types';
-import { ListingWithScore } from '../components/ListingsPanel';
+import { supabase } from '../lib/supabase';
+import type {
+  ChatMessage,
+  ListingWithScore,
+  IdealListing,
+  StreamEvent,
+} from '../types';
+
+const WELCOME_MESSAGE = `Hi! I'm your London flat-finding assistant.
+
+I'll help you find the perfect place by asking a few questions about what you're looking for. Once I understand your needs, I'll search current listings and can set up daily email alerts for new matches.
+
+Tell me a bit about what you're looking for!`;
 
 export function useChatController() {
-    const { user, session, loading: authLoading, signOut } = useAuth();
-    const {
-        conversation,
-        messages,
-        createConversation,
-        addMessages,
-        clearConversation
-    } = useConversation();
-    const {
-        shortlist,
-        addToList,
-        removeFromList,
-        isShortlisted,
-        blacklistedIds
-    } = useSavedListings();
-    const { rules, saveRules } = useRules(conversation?.id);
+  const { session, user } = useAuth();
+  const { likedListings, saveFeedback, isLiked, getSeenPropertyIds } = useUserListings();
+  const { state: journeyState, updateState: updateJourneyState } = useJourneyState();
+  const hasChatted = useRef(false);
+  const hasLoadedMessages = useRef(false);
 
-    const [listings, setListings] = useState<ListingWithScore[]>([]);
-    const [chatLoading, setChatLoading] = useState(false);
-    const [listingsLoading, setListingsLoading] = useState(false);
-    const [activeTab, setActiveTab] = useState(0);
-    const [scoringProgress, setScoringProgress] = useState<{ scored: number; total: number }>({ scored: 0, total: 0 });
-    const [searchSuggested, setSearchSuggested] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    { role: 'assistant', content: WELCOME_MESSAGE }
+  ]);
+  const [listings, setListings] = useState<ListingWithScore[]>([]);
+  const [idealListing, setIdealListing] = useState<IdealListing | null>(null);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [listingsLoading, setListingsLoading] = useState(false);
+  const [searchSuggested, setSearchSuggested] = useState(false);
+  const [messagesLoading, setMessagesLoading] = useState(true);
 
-    // AbortController refs to cancel in-flight requests
-    const chatAbortRef = useRef<AbortController | null>(null);
-    const matchAbortRef = useRef<AbortController | null>(null);
+  // Load messages from Supabase on mount
+  useEffect(() => {
+    if (!user || hasLoadedMessages.current) {
+      setMessagesLoading(false);
+      return;
+    }
 
-    // Create conversation on mount if needed
-    useEffect(() => {
-        if (user && !conversation) {
-            createConversation();
-        }
-    }, [user, conversation, createConversation]);
+    const loadMessages = async () => {
+      const { data } = await supabase
+        .from('chat_messages')
+        .select('role, content, created_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: true });
 
-    // Helper to get history for API calls
-    const getConversationHistory = () => {
-        return messages.map(m => ({ role: m.role, content: m.content }) as ChatMessage);
+      if (data && data.length > 0) {
+        const loadedMessages: ChatMessage[] = data.map((m) => ({
+          role: m.role as 'user' | 'assistant',
+          content: m.content,
+        }));
+        setMessages(loadedMessages);
+        hasChatted.current = true;
+      }
+      hasLoadedMessages.current = true;
+      setMessagesLoading(false);
     };
 
-    const handleStreamUpdate = (data: any) => {
-        if (data.type === 'init') {
-            setScoringProgress({ scored: 0, total: data.total });
-            setListings([]); // Clear old listings
-        } else if (data.type === 'score') {
-            const match = data.match;
-            const newListing: ListingWithScore = {
-                ...normalizeRent(match.listing),
-                score: match.score,
-                reasoning: match.reasoning?.overall_reasoning
-            };
+    loadMessages();
+  }, [user]);
 
-            setListings(prev => {
-                const updated = [...prev, newListing];
-                // Sort by score descending
-                return updated.sort((a, b) => (b.score || 0) - (a.score || 0));
-            });
+  // Save message to Supabase
+  const persistMessage = useCallback(async (msg: ChatMessage) => {
+    if (!user) return;
+    await supabase.from('chat_messages').insert({
+      user_id: user.id,
+      role: msg.role,
+      content: msg.content,
+    });
+  }, [user]);
 
-            setScoringProgress(prev => ({ ...prev, scored: prev.scored + 1 }));
-        } else if (data.type === 'done') {
-            setListingsLoading(false);
-        }
-    };
-
-    const searchListings = async () => {
-        if (!conversation || !session?.access_token) return;
-
-        setListingsLoading(true);
-        setScoringProgress({ scored: 0, total: 0 });
-
-        try {
-            await chatApi.findMatchesStream(
-                getConversationHistory(),
-                handleStreamUpdate,
-                session.access_token
-            );
-
-            // Post-search feedback from assistant
-            await addMessages([{
-                role: 'assistant',
-                content: "I've found some matches! 🏠 What do you think of them? Let me know if you'd like to refine your criteria."
-            }]);
-
-        } catch (err) {
-            console.error('Search failed:', err);
-            // Optionally notify user via a toast or message
-        } finally {
-            // Note: handleStreamUpdate handles loading=false on 'done' event, 
-            // but we ensure it's reset on error too.
-            // However, we don't want to conflict if the stream is still closing?
-            // With await, the stream is done or errored.
-            setListingsLoading(false);
-            setSearchSuggested(false);
-        }
-    };
-
-    const sendMessage = async (text: string) => {
-        if (!conversation || !session?.access_token) {
-            console.error('No conversation or session available');
-            return;
-        }
-
-        // 1. Optimistic Update: Add user message immediately
-        const userMsg: ChatMessage = { role: 'user', content: text };
-        await addMessages([userMsg]); // This updates DB and local 'messages' state
-
-        // 2. Prepare history for API (excluding the message we just added, 
-        //    but wait - the backend expects history + current message separate)
-        //    Actually `useConversation` updates state async. 
-        //    The `messages` variable in this closure is the OLD one.
-        //    So `conversationHistory` below is correct (it's the history *before* this new message).
-        const conversationHistory = getConversationHistory();
-
-        setChatLoading(true);
-
-        try {
-            // 3. Call API
-            const chatData: ChatResponse = await chatApi.sendMessage(
-                text,
-                conversationHistory,
-                session.access_token
-            );
-
-            // 4. Add assistant response
-            await addMessages([
-                { role: 'assistant', content: chatData.assistantMessage }
-            ]);
-
-            if (chatData.hardRules) {
-                await saveRules(chatData.hardRules);
-            }
-
-            if (chatData.searchSuggested) {
-                setSearchSuggested(true);
-            }
-
-            // AUTO-SEARCH REMOVED: Search is now manually triggered via searchListings
-            // or we could prompt the user via UI state.
-
-        } catch (err) {
-            console.error('Error:', err);
-            await addMessages([
-                { role: 'assistant', content: 'Sorry, something went wrong.' }
-            ]);
-        } finally {
-            setChatLoading(false);
-        }
-    };
-
-    const deleteRule = async (field: string) => {
-        if (!session?.access_token) return;
-
-        const newRules = rules.filter(r => r.field !== field);
-
-        try {
-            await saveRules(newRules);
-
-            if (messages.length > 0) {
-                setListingsLoading(true);
-                setScoringProgress({ scored: 0, total: 0 });
-
-                await chatApi.findMatchesStream(
-                    getConversationHistory(),
-                    handleStreamUpdate,
-                    session.access_token
-                );
-            }
-        } catch (err) {
-            console.error('Failed to update rules:', err);
-            setListingsLoading(false);
-        }
-    };
-
-    const handleReject = async (listingId: string) => {
-        await addToList(listingId, 'blacklist');
-        if (isShortlisted(listingId)) {
-            await removeFromList(listingId);
-            await addToList(listingId, 'blacklist');
-        }
-    };
-
-    const handleShortlist = async (listing: ListingWithScore) => {
-        if (!isShortlisted(listing.id)) {
-            // We cast to Listing because ListingWithScore extends it and Supabase expects Listing-like structure
-            await addToList(listing.id, 'shortlist', listing);
-        }
-    };
-
-    const handleReset = async () => {
-        clearConversation();
+  const handleStreamEvent = useCallback((event: StreamEvent) => {
+    switch (event.type) {
+      case 'init':
         setListings([]);
-        await createConversation();
-    };
+        setIdealListing(event.idealListing);
+        break;
 
-    const handleSignOut = async () => {
-        await signOut();
-        clearConversation();
-        setListings([]);
-    };
+      case 'score': {
+        const { listing, score, reasoning } = event.match;
+        const normalizedScore = Math.min(score / 100, 1);
+        const newListing: ListingWithScore = {
+          ...normalizeRent(listing),
+          score: normalizedScore,
+          reasoning: reasoning?.overall_reasoning,
+        };
 
-    return {
-        // State
-        user,
-        authLoading,
+        setListings((prev) => {
+          const updated = [...prev, newListing];
+          return updated.sort((a, b) => (b.score || 0) - (a.score || 0));
+        });
+        break;
+      }
+
+      case 'done':
+        setListingsLoading(false);
+        break;
+    }
+  }, []);
+
+  const searchListings = useCallback(async () => {
+    if (!session?.access_token) return;
+
+    setListingsLoading(true);
+    setListings([]);
+
+    try {
+      const seenIds = getSeenPropertyIds();
+      await chatApi.findMatchesStream(
         messages,
-        rules,
-        listings,
-        shortlist,
-        activeTab,
-        chatLoading,
-        listingsLoading,
-        scoringProgress,
-        searchSuggested,
-        blacklistedIds: blacklistedIds(),
+        handleStreamEvent,
+        seenIds
+      );
+    } catch (err) {
+      console.error('Search failed:', err);
+    } finally {
+      setListingsLoading(false);
+      setSearchSuggested(false);
+    }
+  }, [session, messages, handleStreamEvent, getSeenPropertyIds]);
 
-        // Actions
-        setActiveTab,
-        sendMessage,
-        searchListings,
-        deleteRule,
-        handleReject,
-        handleShortlist,
-        handleRemoveFromShortlist: removeFromList,
-        handleNewConversation: handleReset,
-        handleSignOut
-    };
+  const sendMessage = useCallback(
+    async (text: string) => {
+      if (!session?.access_token) return;
+
+      const userMsg: ChatMessage = { role: 'user', content: text };
+      setMessages((prev) => [...prev, userMsg]);
+      persistMessage(userMsg);
+
+      setChatLoading(true);
+
+      try {
+        const history = messages;
+        const response = await chatApi.sendMessage(text, history);
+
+        const assistantMsg: ChatMessage = { role: 'assistant', content: response.assistantMessage };
+        setMessages((prev) => [...prev, assistantMsg]);
+        persistMessage(assistantMsg);
+
+        if (response.searchSuggested) {
+          setSearchSuggested(true);
+        }
+
+        // Mark has_chatted on first message
+        if (!hasChatted.current && !journeyState?.has_chatted) {
+          hasChatted.current = true;
+          updateJourneyState({ has_chatted: true }).catch(() => {});
+        }
+      } catch (err) {
+        console.error('Chat error:', err);
+        const errorMsg: ChatMessage = { role: 'assistant', content: 'Sorry, something went wrong.' };
+        setMessages((prev) => [...prev, errorMsg]);
+      } finally {
+        setChatLoading(false);
+      }
+    },
+    [session, messages, journeyState, updateJourneyState, persistMessage]
+  );
+
+  const handleReject = useCallback(
+    async (listingId: string) => {
+      await saveFeedback(listingId, 'dislike');
+    },
+    [saveFeedback]
+  );
+
+  const handleShortlist = useCallback(
+    async (listing: ListingWithScore) => {
+      if (!isLiked(listing.id)) {
+        await saveFeedback(listing.id, 'like', listing);
+      }
+    },
+    [isLiked, saveFeedback]
+  );
+
+  const handleClearChat = useCallback(async () => {
+    if (!user) return;
+    await supabase.from('chat_messages').delete().eq('user_id', user.id);
+    setMessages([{ role: 'assistant', content: WELCOME_MESSAGE }]);
+    setListings([]);
+    setIdealListing(null);
+    setSearchSuggested(false);
+    hasChatted.current = false;
+    hasLoadedMessages.current = false;
+  }, [user]);
+
+  const handleNewConversation = useCallback(() => {
+    setMessages([{ role: 'assistant', content: WELCOME_MESSAGE }]);
+    setListings([]);
+    setIdealListing(null);
+    setSearchSuggested(false);
+  }, []);
+
+  return {
+    messages,
+    listings,
+    idealListing,
+    chatLoading,
+    listingsLoading,
+    searchSuggested,
+    messagesLoading,
+    shortlist: likedListings,
+    sendMessage,
+    searchListings,
+    handleReject,
+    handleShortlist,
+    handleNewConversation,
+    handleClearChat,
+  };
 }
