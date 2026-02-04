@@ -10,6 +10,7 @@ A chat interface for finding rooms to rent in London. Uses OpenAI for conversati
 - **Database**: Supabase PostgreSQL with RLS
 - **Vector Search**: Redis with OpenAI embeddings
 
+
 ## Prerequisites
 
 - Python 3.12+
