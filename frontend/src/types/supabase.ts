@@ -34,31 +34,31 @@ export type Database = {
   }
   public: {
     Tables: {
-      conversations: {
+      chat_messages: {
         Row: {
+          content: string
           created_at: string | null
           id: string
-          title: string | null
-          updated_at: string | null
+          role: string
           user_id: string
         }
         Insert: {
+          content: string
           created_at?: string | null
           id?: string
-          title?: string | null
-          updated_at?: string | null
+          role: string
           user_id: string
         }
         Update: {
+          content?: string
           created_at?: string | null
           id?: string
-          title?: string | null
-          updated_at?: string | null
+          role?: string
           user_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "conversations_user_id_fkey"
+            foreignKeyName: "chat_messages_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -66,37 +66,85 @@ export type Database = {
           },
         ]
       }
-      messages: {
+      email_alerts: {
         Row: {
-          content: string
-          conversation_id: string
           created_at: string | null
+          enabled: boolean
           id: string
-          role: string
+          last_sent_at: string | null
+          search_criteria: Json | null
+          sent_count: number
+          user_id: string
         }
         Insert: {
-          content: string
-          conversation_id: string
           created_at?: string | null
+          enabled?: boolean
           id?: string
-          role: string
+          last_sent_at?: string | null
+          search_criteria?: Json | null
+          sent_count?: number
+          user_id: string
         }
         Update: {
-          content?: string
-          conversation_id?: string
           created_at?: string | null
+          enabled?: boolean
           id?: string
-          role?: string
+          last_sent_at?: string | null
+          search_criteria?: Json | null
+          sent_count?: number
+          user_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "messages_conversation_id_fkey"
-            columns: ["conversation_id"]
-            isOneToOne: false
-            referencedRelation: "conversations"
+            foreignKeyName: "email_alerts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
+      }
+      listings: {
+        Row: {
+          created_at: string | null
+          embedding: string | null
+          id: string
+          images: Json | null
+          is_live: boolean | null
+          json_data: Json | null
+          last_checked_at: string | null
+          location: string | null
+          price: number | null
+          summary: string | null
+          title: string
+        }
+        Insert: {
+          created_at?: string | null
+          embedding?: string | null
+          id: string
+          images?: Json | null
+          is_live?: boolean | null
+          json_data?: Json | null
+          last_checked_at?: string | null
+          location?: string | null
+          price?: number | null
+          summary?: string | null
+          title: string
+        }
+        Update: {
+          created_at?: string | null
+          embedding?: string | null
+          id?: string
+          images?: Json | null
+          is_live?: boolean | null
+          json_data?: Json | null
+          last_checked_at?: string | null
+          location?: string | null
+          price?: number | null
+          summary?: string | null
+          title?: string
+        }
+        Relationships: []
       }
       profiles: {
         Row: {
@@ -116,76 +164,84 @@ export type Database = {
         }
         Relationships: []
       }
-      saved_listings: {
+      user_journey_state: {
         Row: {
           created_at: string | null
-          id: string
-          list_type: string
-          listing_data: Json | null
-          listing_id: string
+          feedback_count: number
+          has_chatted: boolean
+          has_given_feedback: boolean
+          has_setup_alerts: boolean
+          last_browse_at: string | null
+          updated_at: string | null
           user_id: string
         }
         Insert: {
           created_at?: string | null
-          id?: string
-          list_type: string
-          listing_data?: Json | null
-          listing_id: string
+          feedback_count?: number
+          has_chatted?: boolean
+          has_given_feedback?: boolean
+          has_setup_alerts?: boolean
+          last_browse_at?: string | null
+          updated_at?: string | null
           user_id: string
         }
         Update: {
           created_at?: string | null
-          id?: string
-          list_type?: string
-          listing_data?: Json | null
-          listing_id?: string
+          feedback_count?: number
+          has_chatted?: boolean
+          has_given_feedback?: boolean
+          has_setup_alerts?: boolean
+          last_browse_at?: string | null
+          updated_at?: string | null
           user_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "saved_listings_user_id_fkey"
+            foreignKeyName: "user_journey_state_user_id_fkey"
             columns: ["user_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
       }
-      user_rules: {
+      user_listings: {
         Row: {
-          conversation_id: string | null
           created_at: string | null
+          dislike_reason: string | null
+          feedback_type: string
           id: string
-          rules: Json
+          listing_data: Json | null
+          property_id: string
+          search_session_id: string | null
           updated_at: string | null
           user_id: string
         }
         Insert: {
-          conversation_id?: string | null
           created_at?: string | null
+          dislike_reason?: string | null
+          feedback_type: string
           id?: string
-          rules?: Json
+          listing_data?: Json | null
+          property_id: string
+          search_session_id?: string | null
           updated_at?: string | null
           user_id: string
         }
         Update: {
-          conversation_id?: string | null
           created_at?: string | null
+          dislike_reason?: string | null
+          feedback_type?: string
           id?: string
-          rules?: Json
+          listing_data?: Json | null
+          property_id?: string
+          search_session_id?: string | null
           updated_at?: string | null
           user_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "user_rules_conversation_id_fkey"
-            columns: ["conversation_id"]
-            isOneToOne: false
-            referencedRelation: "conversations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "user_rules_user_id_fkey"
+            foreignKeyName: "user_listings_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -198,7 +254,118 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      binary_quantize: {
+        Args: { "": string } | { "": unknown }
+        Returns: unknown
+      }
+      halfvec_avg: {
+        Args: { "": number[] }
+        Returns: unknown
+      }
+      halfvec_out: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      halfvec_send: {
+        Args: { "": unknown }
+        Returns: string
+      }
+      halfvec_typmod_in: {
+        Args: { "": unknown[] }
+        Returns: number
+      }
+      hnsw_bit_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      hnsw_halfvec_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      hnsw_sparsevec_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      hnswhandler: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      ivfflat_bit_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      ivfflat_halfvec_support: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      ivfflathandler: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      l2_norm: {
+        Args: { "": unknown } | { "": unknown }
+        Returns: number
+      }
+      l2_normalize: {
+        Args: { "": string } | { "": unknown } | { "": unknown }
+        Returns: string
+      }
+      match_listings: {
+        Args: {
+          match_count: number
+          match_threshold: number
+          max_price?: number
+          min_price?: number
+          query_embedding: string
+        }
+        Returns: {
+          id: string
+          images: Json
+          json_data: Json
+          last_checked_at: string
+          location: string
+          price: number
+          similarity: number
+          summary: string
+          title: string
+        }[]
+      }
+      sparsevec_out: {
+        Args: { "": unknown }
+        Returns: unknown
+      }
+      sparsevec_send: {
+        Args: { "": unknown }
+        Returns: string
+      }
+      sparsevec_typmod_in: {
+        Args: { "": unknown[] }
+        Returns: number
+      }
+      vector_avg: {
+        Args: { "": number[] }
+        Returns: string
+      }
+      vector_dims: {
+        Args: { "": string } | { "": unknown }
+        Returns: number
+      }
+      vector_norm: {
+        Args: { "": string }
+        Returns: number
+      }
+      vector_out: {
+        Args: { "": string }
+        Returns: unknown
+      }
+      vector_send: {
+        Args: { "": string }
+        Returns: string
+      }
+      vector_typmod_in: {
+        Args: { "": unknown[] }
+        Returns: number
+      }
     }
     Enums: {
       [_ in never]: never

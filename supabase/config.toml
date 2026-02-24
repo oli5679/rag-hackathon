@@ -23,3 +23,13 @@ enable_signup = true
 [auth.email]
 enable_signup = true
 enable_confirmations = false
+
+# Edge Functions are auto-discovered from supabase/functions/
+# To schedule the email alerts function, use pg_cron or Supabase dashboard
+# Example: Run every hour at minute 0
+# SELECT cron.schedule('send-email-alerts', '0 * * * *', $$
+#   SELECT net.http_post(
+#     url := 'http://supabase_edge_runtime:8000/send-email-alerts',
+#     headers := '{"Content-Type": "application/json", "Authorization": "Bearer YOUR_SERVICE_ROLE_KEY"}'::jsonb
+#   )
+# $$);

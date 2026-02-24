@@ -1,36 +1,21 @@
 // Re-export Supabase generated types
-export type { Database, Tables, TablesInsert, TablesUpdate } from './supabase';
+export type { Database } from './supabase';
 
-// Convenience type aliases from Supabase schema
+// Supabase table types (will be regenerated after schema update)
 import type { Database } from './supabase';
-
-export type Conversation = Database['public']['Tables']['conversations']['Row'];
-export type ConversationInsert = Database['public']['Tables']['conversations']['Insert'];
-
-export type Message = Database['public']['Tables']['messages']['Row'];
-export type MessageInsert = Database['public']['Tables']['messages']['Insert'];
 
 export type Profile = Database['public']['Tables']['profiles']['Row'];
 
-export type SavedListing = Database['public']['Tables']['saved_listings']['Row'];
-export type SavedListingInsert = Database['public']['Tables']['saved_listings']['Insert'];
+export type EmailAlert = Database['public']['Tables']['email_alerts']['Row'];
+export type EmailAlertInsert = Database['public']['Tables']['email_alerts']['Insert'];
 
-export type UserRules = Database['public']['Tables']['user_rules']['Row'];
-export type UserRulesInsert = Database['public']['Tables']['user_rules']['Insert'];
-
-// Application-specific types
+// Application types
 
 export type MessageRole = 'user' | 'assistant' | 'system';
 
 export interface ChatMessage {
   role: MessageRole;
   content: string;
-}
-
-export interface Rule {
-  field: string;
-  value: string | number;
-  unit?: string;
 }
 
 export interface Listing {
@@ -52,13 +37,11 @@ export interface Listing {
   property_type?: string;
   room_type?: string;
   furnishings?: string;
-  vector_distance?: number;
 }
 
-export interface ScoredListing {
-  listing: Listing;
-  score: number;
-  reasoning: ListingScore;
+export interface ListingWithScore extends Listing {
+  score?: number;
+  reasoning?: string;
 }
 
 export interface ListingScore {
@@ -66,7 +49,9 @@ export interface ListingScore {
   price_match: number;
   amenities_match: number;
   visual_quality: number;
+  tenancy_match?: number;
   overall_score: number;
+  overall_reasoning?: string;
 }
 
 export interface IdealListing {
@@ -83,7 +68,39 @@ export interface IdealListing {
   max_commute?: number;
 }
 
-// API Request/Response types
+// API types
 
-// List types for saved listings
-export type ListType = 'shortlist' | 'blacklist';
+export interface Rule {
+  field: string;
+  value: string | number | boolean;
+  unit?: string;
+}
+
+export interface ChatResponse {
+  assistantMessage: string;
+  searchSuggested: boolean;
+  hardRules: Rule[];
+}
+
+export interface StreamInitEvent {
+  type: 'init';
+  total: number;
+  idealListing: IdealListing;
+  summary: string;
+}
+
+export interface StreamScoreEvent {
+  type: 'score';
+  match: {
+    index: number;
+    listing: Listing;
+    score: number;
+    reasoning: ListingScore;
+  };
+}
+
+export interface StreamDoneEvent {
+  type: 'done';
+}
+
+export type StreamEvent = StreamInitEvent | StreamScoreEvent | StreamDoneEvent;
